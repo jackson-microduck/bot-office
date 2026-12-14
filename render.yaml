@@ -1,0 +1,20 @@
+# Free Render web service. Secrets are filled in the dashboard (sync: false
+# means a deploy will not overwrite them).
+services:
+  - type: web
+    name: bot-office
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: OFFICE_PASSWORD
+        sync: false
+      - key: REPORT_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
