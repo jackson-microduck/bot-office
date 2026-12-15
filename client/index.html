@@ -3,13 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#1e3a2a" />
+    <meta name="theme-color" content="#0d111c" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Bot Office" />
-    <title>Bot Office</title>
+    <title>Jackson's Bot Office</title>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
@@ -29,34 +29,60 @@
     </div>
 
     <div id="app" hidden>
-      <div id="view"></div>
-      <div id="labels"></div>
-      <div id="hud">
-        <header id="topbar">
-          <strong>Bot Office</strong>
-        </header>
-        <p id="sim-flag" hidden>Simulation</p>
-        <p id="warning" hidden></p>
-        <section id="feed" aria-label="Live feed">
-          <div class="feed-head">
-            <h2>Live feed</h2>
-            <button type="button" id="logout">Log out</button>
+      <div id="stage">
+        <div id="view"></div>
+        <div id="labels"></div>
+        <div id="chrome">
+          <header id="stats">
+            <div class="title-row">
+              <h1><span class="who">Jackson's</span> <span class="what">Bot Office</span></h1>
+              <span id="sim-flag" hidden>SIMULATED</span>
+            </div>
+            <p id="counts"></p>
+            <p id="meta"></p>
+            <div class="actions">
+              <button type="button" id="simulate">Simulate work</button>
+              <button type="button" id="reset-view">Reset view</button>
+              <button type="button" id="list-view" aria-pressed="false">List view</button>
+              <button type="button" id="clean-view" aria-pressed="false">Clean view</button>
+            </div>
+          </header>
+          <div id="modes">
+            <div class="seg" id="time-seg" role="group" aria-label="Time of day">
+              <button type="button" data-time="day">Day</button>
+              <button type="button" data-time="evening">Evening</button>
+              <button type="button" data-time="night">Night</button>
+              <button type="button" data-time="now">Now</button>
+            </div>
+            <div class="seg" id="cam-seg" role="group" aria-label="Camera">
+              <button type="button" data-cam="rotate">Rotate</button>
+              <button type="button" data-cam="fixed">Fixed</button>
+            </div>
+            <p id="now-caption" hidden></p>
           </div>
-          <div id="feed-list"></div>
-        </section>
-        <article id="card" hidden>
-          <h2 id="card-name"></h2>
-          <p><span>Status</span> <strong id="card-status"></strong></p>
-          <p><span>Task</span> <strong id="card-task"></strong></p>
-          <p><span>Last message</span> <strong id="card-msg"></strong></p>
-        </article>
-        <div id="toolbar">
-          <button type="button" id="feed-toggle">Feed</button>
-          <button type="button" id="simulate">Simulate Work</button>
-          <button type="button" id="daynight">Night</button>
-          <button type="button" id="lock">Lock camera</button>
         </div>
+        <p id="warning" hidden></p>
+        <article id="card" hidden>
+          <div class="card-top">
+            <h2 id="card-name"></h2>
+            <span id="card-lead" class="lead-badge" hidden>LEAD</span>
+          </div>
+          <p id="card-room"></p>
+          <p><span id="card-status" class="pill"></span></p>
+          <p id="card-msg"></p>
+          <p id="card-when"></p>
+        </article>
       </div>
+      <aside id="panel">
+        <div class="panel-head">
+          <h2>TEAM <span id="team-count"></span></h2>
+          <button type="button" id="logout">Log out</button>
+        </div>
+        <div id="filters" role="group" aria-label="Filter the team"></div>
+        <div id="team-list"></div>
+        <h3 id="activity-title">ACTIVITY</h3>
+        <div id="feed-list"></div>
+      </aside>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>

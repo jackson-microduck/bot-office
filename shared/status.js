@@ -83,3 +83,22 @@ export function cleanText(value) {
   if (text.length > 160) return null;
   return text;
 }
+
+// Jackson's status circle: clear ring when idle, green when working,
+// red when he is needed, red with "!" on an error.
+export function markerKind(view) {
+  if (!view || view.unknown) return 'clear';
+  if (view.status === 'started' || view.status === 'milestone') return 'work';
+  if (view.status === 'waiting') return 'wait';
+  if (view.status === 'error') return 'error';
+  return 'clear';
+}
+
+// Filter chips and the header counts. Done and stale sit with idle.
+export function statusBucket(view) {
+  if (!view || view.unknown) return 'none';
+  if (view.status === 'started' || view.status === 'milestone') return 'working';
+  if (view.status === 'waiting') return 'waiting';
+  if (view.status === 'error') return 'error';
+  return 'idle';
+}

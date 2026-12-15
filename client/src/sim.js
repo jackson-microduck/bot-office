@@ -38,7 +38,8 @@ export function createSimulation(bots) {
   function snapshot(now = performance.now()) {
     if (!running) return null;
     const elapsed = ((now - startedAt) % (LOOP * 1000)) / 1000;
-    const loopStart = now - elapsed * 1000;
+    // The loop clock is performance.now(). The feed and header show wall-clock time.
+    const loopStart = Date.now() - elapsed * 1000;
     const latest = new Map();
     const feed = [];
     for (const event of SCRIPT) {
@@ -78,12 +79,13 @@ export function createSimulation(bots) {
         }
       );
     });
-    const resets = new Date(now + 5 * 24 * 60 * 60 * 1000).toISOString();
+    const wall = Date.now();
+    const resets = new Date(wall + 5 * 24 * 60 * 60 * 1000).toISOString();
     return {
       simulating: true,
       bots: views,
       feed,
-      usage: { percentLeft: 64, resetsAt: resets, updatedAt: now },
+      usage: { percentLeft: 64, resetsAt: resets, updatedAt: wall },
     };
   }
 

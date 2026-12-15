@@ -1,125 +1,191 @@
 import { BOTS } from '../../shared/team.js';
 
-// Office is 62m wide (x) and 48m deep (z). The camera sits on the +z side.
-// The waiting bench is the center of the building, split into three colored sections.
+// One compact building, about 32m by 17m. The camera sits on the +z side.
+// Rooms share interior walls and doorways. Waiting benches are short (2–3 seats)
+// and sit in the lounge just outside the lead's glass office.
 
-export const OFFICE = { x: 0, z: 0, w: 62, d: 48, cx: 31, cz: 24 };
+export const OFFICE = { x: 0, z: 0, w: 32, d: 17, cx: 16, cz: 8.5 };
 
 export const GLASS = {
-  x0: 49.2,
-  x1: 61.45,
-  z0: 0.55,
-  z1: 14.65,
-  doorX0: 53.5,
-  doorX1: 56.9,
+  x0: 14.4,
+  x1: 21.9,
+  z0: 0.42,
+  z1: 7.65,
+  doorX0: 17.15,
+  doorX1: 19.05,
 };
 
-const BENCH_Z = 24;
+// Saturated carpets. Avatar colors stay in shared/team.js.
+export const CARPETS = {
+  casual: { floor: '#1f8f49', ink: '#0d4a26', line: '#176e38' },
+  homework: { floor: '#1d64b0', ink: '#0c3a68', line: '#164e88' },
+  managing: { floor: '#e08a22', ink: '#7a4210', line: '#c47316' },
+  lounge: { floor: '#d9782e', ink: '#6d3814', line: '#b85f22' },
+  lead: { floor: '#4c2038', ink: '#f0d4c8', line: '#3a182c' },
+  wood: { floor: '#b86a30', ink: '#6a3818', line: '#a05c28' },
+  tile: { floor: '#e7e0d2', ink: '#b7ad9c', line: '#cfc6b6' },
+};
+
+const WALL_H = 1.02;
+
+export const WALLS = [
+  // Outer shell. Tan, short, one building.
+  { x: 16, z: 0.14, w: 32, d: 0.28, h: 1.08 },
+  { x: 16, z: 16.86, w: 32, d: 0.28, h: 1.08 },
+  { x: 0.14, z: 8.5, w: 0.28, d: 17, h: 1.08 },
+  { x: 31.86, z: 8.5, w: 0.28, d: 17, h: 1.08 },
+
+  // North rooms | south rooms. Gaps are the casual door, the glass front, and the managing door.
+  { x: 2.85, z: 8.5, w: 5.3, d: 0.22, h: WALL_H },
+  { x: 11.05, z: 8.5, w: 6.7, d: 0.22, h: WALL_H },
+  { x: 22.65, z: 8.5, w: 1.5, d: 0.22, h: WALL_H },
+  { x: 30.05, z: 8.5, w: 3.5, d: 0.22, h: WALL_H },
+
+  // Homework | lounge, with a doorway in the middle.
+  { x: 14.28, z: 9.95, w: 0.22, d: 2.5, h: WALL_H },
+  { x: 14.28, z: 15.45, w: 0.22, d: 2.5, h: WALL_H },
+];
+
+export const FLOORS = [
+  { id: 'casual', x: 7.2, z: 4.3, w: 14.2, d: 8.2 },
+  { id: 'lead', x: 18.15, z: 4.05, w: 7.7, d: 7.5 },
+  { id: 'managing', x: 26.85, z: 4.3, w: 10.1, d: 8.2 },
+  { id: 'homework', x: 7.2, z: 12.65, w: 14.2, d: 8.3 },
+  { id: 'lounge', x: 23.15, z: 12.35, w: 17.5, d: 9.1 },
+];
+
+export const LETTERS = [
+  { room: 'casual', text: 'CASUAL', x: 6.3, z: 1.05, w: 6.4, d: 1.15 },
+  { room: 'homework', text: 'HOMEWORK', x: 6.5, z: 15.35, w: 7.6, d: 1.15 },
+  { room: 'managing', text: 'MANAGING', x: 26.4, z: 1.15, w: 6.2, d: 1.1 },
+];
+
+export const ZONE_LABELS = [
+  { text: 'Casual', x: 7.1, z: 4.4, dot: CARPETS.casual.floor },
+  { text: 'Homework', x: 7.1, z: 12.4, dot: CARPETS.homework.floor },
+  { text: 'Managing', x: 26.6, z: 4.6, dot: CARPETS.managing.floor },
+  { text: 'Lead Office', x: 18.1, z: 3.3, dot: '#ef8a2a' },
+  { text: 'Lounge', x: 20.5, z: 14.6, dot: CARPETS.lounge.floor },
+];
 
 function row(xs, z) {
   return xs.map((x) => ({ x, z, face: 0 }));
 }
 
-function spread(x0, x1, count, z) {
-  if (count <= 0) return [];
-  if (count === 1) return [{ x: (x0 + x1) / 2, z, face: 0 }];
-  const step = (x1 - x0) / (count - 1);
-  return Array.from({ length: count }, (_, i) => ({ x: x0 + step * i, z, face: 0 }));
+const DESK_X = [1.75, 4.4, 7.05, 9.7, 12.35];
+
+const DESKS = {
+  casual: [...row(DESK_X, 1.95), ...row(DESK_X, 4.3), ...row(DESK_X, 6.65)],
+  homework: [...row(DESK_X, 11.05), ...row(DESK_X.slice(0, 4), 13.7)],
+  managing: [
+    { x: 24.8, z: 4.5, face: 0 },
+    { x: 27.2, z: 4.5, face: 0 },
+  ],
+};
+
+const LEAD_DESK = { x: 18.05, z: 2.55, face: 0, leadOnly: true };
+
+function spot(x, z, face, seat, color) {
+  return { x, z, face, seat, color };
 }
 
-// Desk spots are where the robot sits. The desk itself is built just north of that.
-const DESKS = {
-  casual: [
-    ...row([8, 13, 18, 23, 28, 33, 38], 8.5),
-    ...row([8, 13, 18, 23, 28, 33, 38, 42.2], 13.3),
-  ],
-  homework: [...row([5, 11, 17, 23, 29], 38.7), ...row([5, 11, 17, 23], 43.1)],
-  managing: [{ x: 51.2, z: 36.2, face: 0 }, { x: 57.2, z: 42.2, face: 0 }],
-};
-
-const LEAD_DESK = { x: 55.2, z: 8.4, face: 0, leadOnly: true };
-
+// Lounge seats. Sofa and cafe spots match the furniture built in the scene.
 const SEATS = {
-  casual: [...row([5.5, 10, 14.5, 19, 23.5, 28, 32.5, 37], 16.7), ...row([7.5, 12, 16.5, 21, 25.5, 30, 34.5], 18.8)],
-  homework: spread(3.4, 28.6, 9, 34.5),
+  casual: [
+    spot(16.45, 14.4, 0, 'sofa'),
+    spot(17.2, 14.4, 0, 'sofa'),
+    spot(17.95, 14.4, 0, 'sofa'),
+    spot(16.45, 15.9, Math.PI, 'sofa'),
+    spot(17.2, 15.9, Math.PI, 'sofa'),
+    spot(17.95, 15.9, Math.PI, 'sofa'),
+    spot(20.1, 14.5, 0.55, 'chair', '#1f6f86'),
+    spot(20.1, 15.85, -0.45, 'chair', '#1f6f86'),
+    spot(22.15, 15.3, Math.PI, 'chair', '#c45a28'),
+    spot(23.5, 14.35, 0.35, 'chair', '#c45a28'),
+    spot(15.55, 13.55, 0.7, 'chair', '#24262e'),
+    spot(15.55, 15.15, 1.1, 'chair', '#24262e'),
+    spot(19.7, 13.35, 0.2, 'chair', '#24262e'),
+    spot(22.4, 13.45, 0.1, 'chair', '#24262e'),
+    spot(24.6, 13.35, 0.3, 'chair', '#24262e'),
+  ],
+  homework: [
+    spot(25.5, 13.65, Math.PI / 2, 'cafe'),
+    spot(27.1, 13.65, -Math.PI / 2, 'cafe'),
+    spot(26.3, 12.85, 0, 'cafe'),
+    spot(26.3, 14.45, Math.PI, 'cafe'),
+    spot(28.6, 15.3, Math.PI / 2, 'cafe'),
+    spot(30.15, 15.3, -Math.PI / 2, 'cafe'),
+    spot(29.35, 14.5, 0, 'cafe'),
+    spot(29.35, 16.1, Math.PI, 'cafe'),
+    spot(23.15, 15.9, 0.4, 'chair', '#24262e'),
+  ],
   managing: [
-    { x: 36.6, z: 36.2, face: 0 },
-    { x: 36.6, z: 41.2, face: 0 },
-    { x: 40.6, z: 44.6, face: 0 },
+    spot(28.45, 11.3, 0, 'chair', '#24262e'),
+    spot(29.95, 11.3, 0, 'chair', '#24262e'),
+    spot(29.95, 12.5, Math.PI, 'chair', '#24262e'),
   ],
 };
 
-// Center bench. Wider green section because Casual has the most bots.
-const BENCH = {
-  casual: spread(13.2, 27.6, 15, BENCH_Z),
-  homework: spread(29.8, 40.2, 9, BENCH_Z),
-  managing: spread(43.2, 50.4, 3, BENCH_Z),
+function cluster(x, z, cols, count, dx, dz) {
+  const spots = [];
+  for (let i = 0; i < count; i += 1) {
+    spots.push({
+      x: x + (i % cols) * dx,
+      z: z + Math.floor(i / cols) * dz,
+      face: 0,
+    });
+  }
+  const xs = spots.map((s) => s.x);
+  const min = Math.min(...xs);
+  const max = Math.max(...xs);
+  return {
+    spots,
+    x0: min - 0.08,
+    x1: max + 0.08,
+    z,
+    cx: (min + max) / 2,
+    w: Math.min(2.15, max - min + 0.55),
+  };
+}
+
+const BENCH_GROUPS = {
+  casual: cluster(16.35, 9.85, 3, 15, 0.95, 0.7),
+  homework: cluster(19.55, 9.85, 3, 9, 0.9, 0.7),
+  managing: cluster(22.7, 10.05, 3, 3, 0.95, 0.7),
 };
 
-export const BENCHES = [
-  { room: 'casual', x0: 12.4, x1: 28.3, z: BENCH_Z },
-  { room: 'homework', x0: 29.2, x1: 40.8, z: BENCH_Z },
-  { room: 'managing', x0: 41.6, x1: 52.2, z: BENCH_Z },
+export const BENCHES = ['casual', 'homework', 'managing'].map((room) => {
+  const group = BENCH_GROUPS[room];
+  return { room, x0: group.x0, x1: group.x1, z: group.z, cx: group.cx, w: group.w };
+});
+
+export const SOFA = [
+  { x: 17.2, z: 14.4, rot: 0, color: '#1c6e86', seats: 3 },
+  { x: 17.2, z: 15.9, rot: Math.PI, color: '#245e78', seats: 3 },
 ];
 
-export const LETTERS = [
-  { room: 'casual', text: 'CASUAL', x: 22, z: 3.15, w: 16, d: 3.3 },
-  { room: 'homework', text: 'HOMEWORK', x: 15.5, z: 31.15, w: 18, d: 3.2 },
-  { room: 'managing', text: 'MANAGING', x: 46, z: 31.4, w: 14, d: 3.1 },
-];
-
-export const FLOORS = [
-  { room: 'casual', x: 22, z: 10.1, w: 44.15, d: 20.35 },
-  { room: 'casual', x: 14.6, z: 24, w: 29.3, d: 8.45 },
-  { room: 'homework', x: 16, z: 38.15, w: 32.15, d: 20.15 },
-  { room: 'homework', x: 35, z: 24, w: 12.15, d: 8.45 },
-  { room: 'managing', x: 53, z: 24, w: 18.15, d: 48.2 },
-  { room: 'managing', x: 38, z: 38.15, w: 12.15, d: 20.15 },
-  { room: 'managing', x: 42.6, z: 24, w: 3.3, d: 8.45 },
-];
-
-export const WALLS = [
-  // Outer shell, colored by the room it faces.
-  { room: 'casual', x: 22, z: 0.12, w: 44, d: 0.24, h: 2.6 },
-  { room: 'managing', x: 53, z: 0.12, w: 18, d: 0.24, h: 2.6 },
-  { room: 'homework', x: 16, z: 47.88, w: 32, d: 0.24, h: 2.6 },
-  { room: 'managing', x: 47, z: 47.88, w: 30, d: 0.24, h: 2.6 },
-  { room: 'casual', x: 0.12, z: 10, w: 0.24, d: 20, h: 2.6 },
-  { room: 'casual', x: 0.12, z: 24, w: 0.24, d: 8, h: 2.6 },
-  { room: 'homework', x: 0.12, z: 38, w: 0.24, d: 20, h: 2.6 },
-  { room: 'managing', x: 61.88, z: 24, w: 0.24, d: 48, h: 2.6 },
-
-  // Casual / managing split, with a doorway on the south end (z 15–20).
-  { room: 'managing', x: 44, z: 7.5, w: 0.22, d: 15, h: 2.5 },
-
-  // Homework / managing split, with a doorway on the north end (z 28–33).
-  { room: 'homework', x: 32, z: 40.5, w: 0.22, d: 15, h: 2.5 },
-
-  // Room edges toward the center bench. Wide gaps line up with each bench section.
-  { room: 'casual', x: 6, z: 20, w: 12, d: 0.2, h: 2.45 },
-  { room: 'casual', x: 37, z: 20, w: 14, d: 0.2, h: 2.45 },
-  { room: 'homework', x: 13, z: 28, w: 26, d: 0.2, h: 2.45 },
+export const CAFE = [
+  { x: 26.3, z: 13.65 },
+  { x: 29.35, z: 15.3 },
 ];
 
 export function glassBlocks() {
-  const midZ = (GLASS.z0 + GLASS.z1) / 2;
   const depth = GLASS.z1 - GLASS.z0;
+  const midZ = (GLASS.z0 + GLASS.z1) / 2;
   return [
-    // West glass, full length. The door is on the south wall.
-    { x: GLASS.x0, z: midZ, w: 0.16, d: depth },
-    // South glass, left of the door.
+    { x: GLASS.x0, z: midZ, w: 0.14, d: depth },
+    { x: GLASS.x1, z: midZ, w: 0.14, d: depth },
     {
       x: (GLASS.x0 + GLASS.doorX0) / 2,
       z: GLASS.z1,
       w: GLASS.doorX0 - GLASS.x0,
-      d: 0.16,
+      d: 0.14,
     },
-    // South glass, right of the door.
     {
       x: (GLASS.doorX1 + GLASS.x1) / 2,
       z: GLASS.z1,
       w: GLASS.x1 - GLASS.doorX1,
-      d: 0.16,
+      d: 0.14,
     },
   ];
 }
@@ -129,7 +195,7 @@ export function collisionRects() {
 }
 
 function extra(room, index, z) {
-  return { x: 4 + (index % 8) * 1.3, z, face: 0, extra: true, room };
+  return { x: 2 + (index % 6) * 1.1, z, face: 0, extra: true, room };
 }
 
 export function placeBots(bots = BOTS) {
@@ -146,11 +212,15 @@ export function placeBots(bots = BOTS) {
       if (bot.lead) {
         desk = { ...LEAD_DESK };
       } else {
-        desk = DESKS[room][deskIndex] || extra(room, deskIndex, 12);
+        desk = DESKS[room][deskIndex] || extra(room, deskIndex, 4);
         deskIndex += 1;
       }
-      const seat = SEATS[room][index] || extra(room, index, 46);
-      const bench = BENCH[room][index] || { x: BENCHES.find((b) => b.room === room).x0 + 0.6, z: BENCH_Z, face: 0 };
+      const seat = SEATS[room][index] || extra(room, index, 14);
+      const bench = BENCH_GROUPS[room].spots[index] || {
+        x: BENCH_GROUPS[room].x0 + 0.2,
+        z: BENCH_GROUPS[room].z,
+        face: 0,
+      };
       placed.push({
         ...bot,
         desk: { ...desk },

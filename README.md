@@ -8,7 +8,7 @@ There are three rooms:
 - **Homework** is blue. Alex is the room lead.
 - **Managing** is orange. Osmo sits in the glass corner office.
 
-The waiting bench is in the middle of the building. It is split into green, blue, and orange. A bot that needs Jackson sits on its own room's color.
+Small waiting benches sit in the lounge, just outside Osmo's glass office. Each room has its own short bench. A bot that needs Jackson sits with its room.
 
 ## Run it on your computer
 
@@ -104,17 +104,20 @@ The site is a PWA. After you log in once, the password cookie lasts 30 days, so 
 
 ## What you see
 
-- Working bots walk to their desks.
-- Idle bots sit in their own lounge seat. They do not bounce.
-- **Waiting on you** puts an amber dot over the bot and sits it on the matching section of the center bench.
-- **Error** puts a red dot over the bot at its desk.
+- The whole building fits on screen. It floats on a dark background, with short walls, white desks, and a lounge.
+- Working bots walk to their desks. A green circle sits on the name tag.
+- Idle bots sit in the lounge. They do not bounce. Their circle is a clear ring.
+- **Waiting on you** turns the circle red and sits the bot on its room's short bench.
+- **Error** is a red circle with an exclamation mark, at the bot's desk.
 - **Done** with a handoff sends the bot across the office carrying an envelope to the other bot's desk.
 - Hover a bot (or tap it) for the full name, status, task, and last message. The little name tag stays short until then.
+- The right-hand list shows the team and the activity feed. On a phone, **List view** opens that list.
+- **Day**, **Evening**, **Night**, and **Now** change the light. **Now** follows Los Angeles time. **Rotate** slowly turns the camera. **Fixed** holds it still.
+- **Reset view** frames the whole building again. **Clean view** zooms out and shows the room names.
 - A working report goes **stale after 10 minutes** if the bot never checks in again. The bot leaves the desk. Waiting and errors stay until a new report.
 - A warning shows up only if the feed cannot be reached, or goes quiet, for **45 minutes**. Idle bots are normal and do not trigger that warning.
-- The usage board on the north wall says **No data yet** until a usage report arrives.
-- **Night** and **Lock camera** are the buttons along the bottom.
-- **Simulate Work** plays a fake day in your browser only. A **Simulation** label stays on screen. It does not write to the server. Opening `?simulate=1` starts it after you log in.
+- The usage board on the Casual wall says **No data yet** until a usage report arrives. The header shows the same number, and only a real report fills it in.
+- **Simulate work** plays a fake day in your browser only. A **SIMULATED** label stays on screen. It does not write to the server. Opening `?simulate=1` starts it after you log in.
 
 ## Reporting rule
 

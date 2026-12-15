@@ -67,17 +67,22 @@ export function createRobot(bot, nav) {
 
   const tag = document.createElement('div');
   tag.className = 'tag';
-  tag.textContent = bot.short;
+  const circle = document.createElement('span');
+  circle.className = 'status-circle clear';
+  const tagName = document.createElement('span');
+  tagName.className = 'tag-name';
+  tagName.textContent = bot.short;
+  const mail = document.createElement('span');
+  mail.className = 'tag-mail';
+  mail.textContent = '✉';
+  tag.append(circle, tagName, mail);
   const tagObj = new CSS2DObject(tag);
-  tagObj.position.set(0, 0.62, 0);
+  // Nearby bots get different tag heights so the pills stay readable.
+  let salt = 0;
+  for (let i = 0; i < bot.id.length; i += 1) salt = (salt + bot.id.charCodeAt(i) * (i + 2)) % 64;
+  const slot = salt % 3;
+  tagObj.position.set((slot - 1) * 0.12, 0.68 + slot * 0.42, 0);
   torso.add(tagObj);
-
-  const marker = document.createElement('div');
-  marker.className = 'marker';
-  marker.style.display = 'none';
-  const markerObj = new CSS2DObject(marker);
-  markerObj.position.set(0, 0.82, 0);
-  torso.add(markerObj);
 
   group.traverse((child) => {
     if (child.isMesh) child.userData.botId = bot.id;
@@ -95,11 +100,13 @@ export function createRobot(bot, nav) {
     sitWhenArrived: true,
     typeWhenArrived: false,
     carrying: false,
-    marker: null,
+    marker: 'clear',
     face: 0,
     showFull: false,
     tag,
-    markerEl: marker,
+    circle,
+    tagName,
+    mail,
     envelope,
   };
 
@@ -185,20 +192,18 @@ export function createRobot(bot, nav) {
     else if (robot.sitWhenArrived) pose = 'sit';
     applyPose(pose, time);
     envelope.visible = robot.carrying && moving;
-    tag.textContent = robot.showFull ? bot.name : bot.short;
+    tagName.textContent = robot.showFull ? bot.name : bot.short;
     tag.classList.toggle('hot', robot.showFull);
-    if (robot.marker) {
-      marker.style.display = 'block';
-      marker.className = `marker ${robot.marker}`;
-    } else {
-      marker.style.display = 'none';
-    }
+    const kind = robot.marker || 'clear';
+    circle.className = `status-circle ${kind}`;
+    circle.textContent = kind === 'error' ? '!' : '';
+    mail.hidden = !(robot.carrying && moving);
   };
 
   // Start already seated in the lounge, still.
   applyPose('sit', 0);
   group.rotation.y = bot.seat.face || 0;
-  robot.goalKey = `${bot.seat.x.toFixed(2)}|${bot.seat.z.toFixed(2)}|s||`;
+  robot.goalKey = `${bot.seat.x.toFixed(2)}|${bot.seat.z.toFixed(2)}|s||clear`;
 
   return robot;
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOTS, resolveBot, validateTeam } from '../shared/team.js';
-import { STALE_MS, QUIET_MS, effectiveStatus, feedWarning } from '../shared/status.js';
+import { STALE_MS, QUIET_MS, effectiveStatus, feedWarning, markerKind, statusBucket } from '../shared/status.js';
 import { createMemoryStore } from '../server/store.js';
 import { BENCHES, GLASS, OFFICE, collisionRects, placeBots } from '../client/src/layout.js';
 import { createNav } from '../client/src/nav.js';
@@ -76,13 +76,34 @@ test('memory store keeps reports and marks stale working rows', async () => {
   assert.equal(used.usage.percentLeft, 40);
 });
 
-test('each bot has its own desk, lounge seat, and bench seat on its room color', () => {
+test('status circles are clear, green, or red', () => {
+  assert.equal(markerKind(null), 'clear');
+  assert.equal(markerKind({ unknown: true, status: 'idle' }), 'clear');
+  assert.equal(markerKind({ status: 'idle' }), 'clear');
+  assert.equal(markerKind({ status: 'done' }), 'clear');
+  assert.equal(markerKind({ status: 'stale' }), 'clear');
+  assert.equal(markerKind({ status: 'started' }), 'work');
+  assert.equal(markerKind({ status: 'milestone' }), 'work');
+  assert.equal(markerKind({ status: 'waiting' }), 'wait');
+  assert.equal(markerKind({ status: 'error' }), 'error');
+  assert.equal(statusBucket({ unknown: true }), 'none');
+  assert.equal(statusBucket({ status: 'started' }), 'working');
+  assert.equal(statusBucket({ status: 'waiting' }), 'waiting');
+  assert.equal(statusBucket({ status: 'error' }), 'error');
+  assert.equal(statusBucket({ status: 'done' }), 'idle');
+});
+
+test('each bot has its own desk, lounge seat, and a short bench on its room color', () => {
   const placed = placeBots();
   assert.equal(placed.length, BOTS.length);
   const sections = Object.fromEntries(BENCHES.map((bench) => [bench.room, bench]));
   const desks = new Set();
   const seats = new Set();
   const benches = new Set();
+  for (const bench of BENCHES) {
+    assert.ok(bench.x1 - bench.x0 < 3.2, `${bench.room} bench stays short`);
+    assert.ok(bench.w <= 2.2, `${bench.room} bench mesh is a few seats`);
+  }
   for (const bot of placed) {
     const section = sections[bot.room];
     assert.ok(bot.bench.x >= section.x0 - 0.05 && bot.bench.x <= section.x1 + 0.05, bot.id);
@@ -98,6 +119,7 @@ test('each bot has its own desk, lounge seat, and bench seat on its room color',
   assert.ok(osmo.desk.z > GLASS.z0 && osmo.desk.z < GLASS.z1);
   const benchCenter = BENCHES.reduce((sum, bench) => sum + (bench.x0 + bench.x1) / 2, 0) / BENCHES.length;
   assert.ok(Math.abs(benchCenter - OFFICE.cx) < 8);
+  assert.ok(OFFICE.w / OFFICE.d > 1.5 && OFFICE.w / OFFICE.d < 2.4);
 });
 
 test('robots can walk from a desk to the center bench without crossing walls', () => {

@@ -1,5 +1,5 @@
-import { BOTS } from '../../shared/team.js';
-import { feedWarning, statusLabel } from '../../shared/status.js';
+import { BOTS, ROOMS, colorHex } from '../../shared/team.js';
+import { feedWarning, markerKind, statusBucket, statusLabel } from '../../shared/status.js';
 import { createOffice } from './scene.js';
 import { createSimulation } from './sim.js';
 
@@ -9,19 +9,33 @@ const gateError = document.querySelector('#gate-error');
 const app = document.querySelector('#app');
 const view = document.querySelector('#view');
 const labelHost = document.querySelector('#labels');
-const feedEl = document.querySelector('#feed');
 const feedList = document.querySelector('#feed-list');
+const teamList = document.querySelector('#team-list');
+const filtersEl = document.querySelector('#filters');
 const card = document.querySelector('#card');
 const simFlag = document.querySelector('#sim-flag');
 const warningEl = document.querySelector('#warning');
 const simulateBtn = document.querySelector('#simulate');
-const dayBtn = document.querySelector('#daynight');
-const lockBtn = document.querySelector('#lock');
-const feedToggle = document.querySelector('#feed-toggle');
+const countsEl = document.querySelector('#counts');
+const metaEl = document.querySelector('#meta');
+const activityTitle = document.querySelector('#activity-title');
+const teamCountEl = document.querySelector('#team-count');
+const listBtn = document.querySelector('#list-view');
+const cleanBtn = document.querySelector('#clean-view');
+const nowCaption = document.querySelector('#now-caption');
 
 const names = new Map(BOTS.map((bot) => [bot.id, bot]));
 const params = new URLSearchParams(location.search);
 const wantSim = params.get('simulate') === '1';
+
+const FILTERS = [
+  ['all', 'All', null],
+  ['working', 'Working', 'work'],
+  ['waiting', 'Waiting', 'wait'],
+  ['error', 'Error', 'error'],
+  ['idle', 'Idle', 'clear'],
+  ['none', 'No report', 'clear'],
+];
 
 let office = null;
 let simulation = null;
@@ -30,12 +44,48 @@ let selected = null;
 let hover = null;
 let pointerDown = null;
 let failingSince = Number(sessionStorage.getItem('office-fail') || 0) || null;
-let night = sessionStorage.getItem('office-night') === '1';
-let locked = sessionStorage.getItem('office-lock') === '1';
+let timeChoice = sessionStorage.getItem('office-time')
+  || (sessionStorage.getItem('office-night') === '1' ? 'night' : 'day');
+let camChoice = sessionStorage.getItem('office-cam')
+  || (sessionStorage.getItem('office-lock') === '1' ? 'fixed' : 'rotate');
+let filter = 'all';
+let clean = false;
+const seenFeed = new Set();
+let feedPrimed = false;
 
-function clock(ms) {
+function ago(ms, now = Date.now()) {
   if (!ms) return '';
-  return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const seconds = Math.max(0, Math.round((now - ms) / 1000));
+  if (seconds < 45) return 'just now';
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 36) return `${hours} h ago`;
+  return `${Math.round(hours / 24)} d ago`;
+}
+
+function clockPT(ms) {
+  if (!ms) return '';
+  return `${new Date(ms).toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'America/Los_Angeles',
+  })} PT`;
+}
+
+function laPhase(date = new Date()) {
+  const hour = Number(new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Los_Angeles',
+    hour: 'numeric',
+    hourCycle: 'h23',
+  }).format(date));
+  if (hour >= 6 && hour < 17) return 'day';
+  if (hour >= 17 && hour < 20) return 'evening';
+  return 'night';
+}
+
+function resolvedPhase() {
+  return timeChoice === 'now' ? laPhase() : timeChoice;
 }
 
 function showGate(message) {
@@ -47,6 +97,26 @@ function showGate(message) {
 function activeState() {
   if (simulation?.running) return simulation.snapshot();
   return latest;
+}
+
+function pillClass(bot) {
+  if (!bot || bot.unknown) return 'none';
+  if (bot.stale) return 'stale';
+  if (bot.status === 'started' || bot.status === 'milestone') return 'working';
+  return bot.status || 'idle';
+}
+
+function pillText(bot) {
+  if (!bot || bot.unknown) return 'No report';
+  if (bot.stale) return 'Stale';
+  return statusLabel(bot.status);
+}
+
+function taskLine(bot, profile) {
+  const room = ROOMS[profile.room]?.name || profile.room;
+  if (!bot || bot.unknown) return `${room} · No report yet`;
+  if (bot.text) return `${room} · ${bot.text}`;
+  return `${room} · ${pillText(bot)}`;
 }
 
 function renderWarning() {
@@ -61,32 +131,156 @@ function renderWarning() {
   warningEl.textContent = text || '';
 }
 
-function renderFeed(state) {
+function renderCounts(bots) {
+  const counts = { working: 0, waiting: 0, error: 0, idle: 0, none: 0 };
+  for (const bot of bots) counts[statusBucket(bot)] += 1;
+  countsEl.replaceChildren();
+  const bits = [
+    ['work', counts.working, 'working'],
+    ['wait', counts.waiting, 'waiting'],
+    ['error', counts.error, 'error'],
+    ['clear', counts.idle, 'idle'],
+    ['clear', counts.none, 'no report'],
+  ];
+  for (const [kind, n, label] of bits) {
+    const span = document.createElement('span');
+    const dot = document.createElement('i');
+    dot.className = `status-circle ${kind}`;
+    if (kind === 'error') dot.textContent = '!';
+    span.append(dot, document.createTextNode(` ${n} ${label}`));
+    countsEl.append(span);
+  }
+  return counts;
+}
+
+function renderFilters(counts) {
+  filtersEl.replaceChildren();
+  for (const [id, label, kind] of FILTERS) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'chip';
+    button.setAttribute('aria-pressed', filter === id ? 'true' : 'false');
+    if (kind) {
+      const dot = document.createElement('i');
+      dot.className = `status-circle ${kind}`;
+      if (kind === 'error') dot.textContent = '!';
+      button.append(dot);
+    }
+    button.append(document.createTextNode(label));
+    const num = document.createElement('b');
+    num.textContent = id === 'all' ? String(BOTS.length) : String(counts[id] || 0);
+    button.append(num);
+    button.addEventListener('click', () => {
+      filter = id;
+      render();
+    });
+    filtersEl.append(button);
+  }
+}
+
+function renderTeam(bots) {
+  const scroll = teamList.scrollTop;
+  teamList.replaceChildren();
+  const byId = new Map(bots.map((bot) => [bot.id, bot]));
+  for (const profile of BOTS) {
+    const bot = byId.get(profile.id);
+    const bucket = statusBucket(bot);
+    if (filter !== 'all' && bucket !== filter) continue;
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'bot-row';
+    if (selected === profile.id) row.classList.add('on');
+    const swatch = document.createElement('i');
+    swatch.className = 'swatch';
+    swatch.style.background = colorHex(profile.color);
+    const dot = document.createElement('i');
+    const kind = markerKind(bot);
+    dot.className = `status-circle ${kind}`;
+    if (kind === 'error') dot.textContent = '!';
+    const who = document.createElement('span');
+    who.className = 'who';
+    const title = document.createElement('strong');
+    title.textContent = profile.name;
+    if (profile.lead) {
+      const badge = document.createElement('em');
+      badge.className = 'lead-badge';
+      badge.textContent = 'LEAD';
+      title.append(badge);
+    }
+    const sub = document.createElement('small');
+    sub.textContent = taskLine(bot, profile);
+    who.append(title, sub);
+    const pill = document.createElement('span');
+    pill.className = `pill ${pillClass(bot)}`;
+    pill.textContent = pillText(bot);
+    row.append(swatch, dot, who, pill);
+    row.addEventListener('click', () => {
+      showCard(profile.id);
+      office?.focus(profile.id);
+    });
+    teamList.append(row);
+  }
+  teamList.scrollTop = scroll;
+}
+
+function renderFeed(state, simulating) {
   const lines = state?.feed || [];
+  const scroll = feedList.scrollTop;
   feedList.replaceChildren();
   if (!lines.length) {
     const empty = document.createElement('p');
     empty.className = 'empty';
     empty.textContent = 'No reports yet. Every bot stays idle until it checks in.';
-    feedList.appendChild(empty);
+    feedList.append(empty);
     return;
   }
   for (const line of lines.slice(0, 40)) {
     const row = document.createElement('article');
     row.className = 'feed-line';
-    const who = line.name || names.get(line.botId)?.name || line.botId;
+    if (feedPrimed && !seenFeed.has(line.id)) row.classList.add('fresh');
+    seenFeed.add(line.id);
+    const profile = names.get(line.botId);
+    const top = document.createElement('div');
+    top.className = 'feed-top';
+    const dot = document.createElement('i');
+    const kind = markerKind({ status: line.status, unknown: false });
+    dot.className = `status-circle ${kind === 'clear' && line.status === 'done' ? 'clear' : kind}`;
+    if (kind === 'error') dot.textContent = '!';
     const title = document.createElement('b');
-    title.textContent = `${clock(line.createdAt)} · ${who} · ${statusLabel(line.status)}`;
+    title.textContent = line.name || profile?.name || line.botId;
+    const pill = document.createElement('span');
+    pill.className = `pill ${line.status === 'started' || line.status === 'milestone' ? 'working' : line.status}`;
+    pill.textContent = statusLabel(line.status);
     const body = document.createElement('span');
+    body.className = 'feed-text';
     body.textContent = line.text || '';
-    row.append(title, body);
-    feedList.appendChild(row);
+    top.append(dot, title, pill, body);
+    const sub = document.createElement('div');
+    sub.className = 'feed-sub';
+    const when = document.createElement('span');
+    when.textContent = clockPT(line.createdAt);
+    sub.append(when);
+    if (simulating) {
+      const tag = document.createElement('span');
+      tag.className = 'sim-tag';
+      tag.textContent = 'Simulated';
+      sub.append(tag);
+    }
+    row.append(top, sub);
+    feedList.append(row);
   }
+  feedList.scrollTop = scroll;
+  feedPrimed = true;
 }
 
-function taskText(bot) {
-  if (!bot || bot.unknown || !bot.text) return 'No report yet';
-  return bot.text;
+function renderMeta(state, bots) {
+  const last = bots.reduce((max, bot) => Math.max(max, bot.updatedAt || 0), 0);
+  const usage = state?.usage
+    ? `Usage ${Math.round(state.usage.percentLeft)}% left`
+    : 'Usage no data yet';
+  const online = failingSince ? 'Office reconnecting' : 'Office online';
+  const update = last ? `last bot update ${ago(last)}` : 'no reports yet';
+  metaEl.textContent = `${online} · ${update} · ${usage}`;
 }
 
 function showCard(id) {
@@ -100,30 +294,32 @@ function showCard(id) {
   selected = id;
   card.hidden = false;
   document.querySelector('#card-name').textContent = profile.name;
-  const status = bot.unknown ? 'Idle' : statusLabel(bot.status);
-  document.querySelector('#card-status').textContent = bot.stale ? 'Stale' : status;
-  document.querySelector('#card-task').textContent = taskText(bot);
-  const when = clock(bot.updatedAt);
-  document.querySelector('#card-msg').textContent = bot.unknown
-    ? 'Nothing yet'
-    : `${when ? `${when} · ` : ''}${bot.text || 'No message'}`;
+  document.querySelector('#card-lead').hidden = !profile.lead;
+  document.querySelector('#card-room').textContent = ROOMS[profile.room]?.name || '';
+  const status = document.querySelector('#card-status');
+  status.className = `pill ${pillClass(bot)}`;
+  status.textContent = pillText(bot);
+  document.querySelector('#card-msg').textContent = bot.unknown || !bot.text ? 'Nothing yet' : bot.text;
+  document.querySelector('#card-when').textContent = bot.unknown || !bot.updatedAt
+    ? 'No report yet'
+    : `Updated ${ago(bot.updatedAt)}`;
   office?.setFullName(hover || selected);
   placeCard();
 }
 
 function placeCard() {
-  if (!selected || card.hidden) return;
-  const narrow = window.innerWidth < 800;
+  if (!selected || card.hidden || !office) return;
+  const narrow = window.innerWidth <= 800;
   if (narrow) {
     card.style.left = '';
     card.style.top = '';
     return;
   }
-  const point = office?.project(selected);
+  const point = office.project(selected);
   if (!point) return;
-  const width = 280;
-  const left = Math.min(window.innerWidth - width - 12, Math.max(12, point.x + 16));
-  const top = Math.min(window.innerHeight - 180, Math.max(60, point.y - 20));
+  const width = 210;
+  const left = Math.min((view.clientWidth || window.innerWidth) - width - 8, Math.max(8, point.x + 12));
+  const top = Math.min((view.clientHeight || window.innerHeight) - 150, Math.max(8, point.y - 20));
   card.style.left = `${left}px`;
   card.style.top = `${top}px`;
 }
@@ -132,13 +328,27 @@ function render() {
   const state = activeState();
   const simulating = Boolean(simulation?.running);
   simFlag.hidden = !simulating;
-  simulateBtn.textContent = simulating ? 'Stop simulation' : 'Simulate Work';
-  document.body.classList.toggle('simulating', simulating);
+  simulateBtn.textContent = simulating ? 'Stop simulation' : 'Simulate work';
+  simulateBtn.classList.toggle('is-stop', simulating);
+  activityTitle.textContent = simulating ? 'ACTIVITY · SIMULATED' : 'ACTIVITY';
+  teamCountEl.textContent = String(BOTS.length);
+  const bots = state?.bots || BOTS.map((bot) => ({
+    id: bot.id,
+    status: 'idle',
+    unknown: true,
+    stale: false,
+    text: '',
+    updatedAt: null,
+  }));
+  const counts = renderCounts(bots);
+  renderFilters(counts);
+  renderTeam(bots);
+  renderMeta(state, bots);
+  renderFeed(state, simulating);
   if (office && state) {
     office.sync(state.bots);
     office.setUsage(state.usage, simulating);
   }
-  renderFeed(state);
   renderWarning();
   if (selected) showCard(selected);
   else office?.setFullName(hover);
@@ -165,18 +375,36 @@ async function poll() {
   }
 }
 
+function applyTime() {
+  const phase = resolvedPhase();
+  office?.setTime(phase);
+  nowCaption.hidden = timeChoice !== 'now';
+  if (timeChoice === 'now') {
+    const label = phase === 'day' ? 'Day' : phase === 'evening' ? 'Evening' : 'Night';
+    nowCaption.textContent = `Now · ${label} (LA time)`;
+  }
+  for (const button of document.querySelectorAll('#time-seg button')) {
+    button.setAttribute('aria-pressed', button.dataset.time === timeChoice ? 'true' : 'false');
+  }
+}
+
+function applyCam() {
+  office?.setRotate(camChoice === 'rotate');
+  for (const button of document.querySelectorAll('#cam-seg button')) {
+    button.setAttribute('aria-pressed', button.dataset.cam === camChoice ? 'true' : 'false');
+  }
+}
+
 function startOffice() {
   if (office) return;
   office = createOffice(view, labelHost);
   simulation = createSimulation(office.placed);
-  office.setNight(night);
-  office.setLocked(locked);
-  dayBtn.textContent = night ? 'Day' : 'Night';
-  lockBtn.textContent = locked ? 'Unlock camera' : 'Lock camera';
-  lockBtn.setAttribute('aria-pressed', locked ? 'true' : 'false');
+  applyTime();
+  applyCam();
   const canvas = view.querySelector('canvas');
   canvas.addEventListener('pointerdown', (event) => {
     pointerDown = { x: event.clientX, y: event.clientY };
+    canvas.classList.add('dragging');
   });
   function selectAt(x, y) {
     const id = office.pick(x, y);
@@ -187,6 +415,7 @@ function startOffice() {
       office.setFullName(null);
     }
   }
+  window.addEventListener('pointerup', () => canvas.classList.remove('dragging'));
   canvas.addEventListener('pointerup', (event) => {
     if (!pointerDown) return;
     const dx = event.clientX - pointerDown.x;
@@ -205,8 +434,9 @@ function startOffice() {
     selectAt(touch.clientX, touch.clientY);
   }, { passive: true });
   canvas.addEventListener('pointermove', (event) => {
-    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
     const id = office.pick(event.clientX, event.clientY);
+    canvas.style.cursor = id ? 'pointer' : '';
+    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
     if (id === hover) {
       if (selected) placeCard();
       return;
@@ -231,13 +461,11 @@ function startOffice() {
       render();
     },
     setNight: (on) => {
-      night = on;
-      office.setNight(on);
+      timeChoice = on ? 'night' : 'day';
+      applyTime();
     },
   };
-  if (wantSim) {
-    simulation.start();
-  }
+  if (wantSim) simulation.start();
 }
 
 async function enterOffice() {
@@ -286,26 +514,42 @@ simulateBtn.addEventListener('click', () => {
   render();
 });
 
-dayBtn.addEventListener('click', () => {
-  night = !night;
-  sessionStorage.setItem('office-night', night ? '1' : '0');
-  office?.setNight(night);
-  dayBtn.textContent = night ? 'Day' : 'Night';
+for (const button of document.querySelectorAll('#time-seg button')) {
+  button.addEventListener('click', () => {
+    timeChoice = button.dataset.time;
+    sessionStorage.setItem('office-time', timeChoice);
+    applyTime();
+  });
+}
+
+for (const button of document.querySelectorAll('#cam-seg button')) {
+  button.addEventListener('click', () => {
+    camChoice = button.dataset.cam;
+    sessionStorage.setItem('office-cam', camChoice);
+    applyCam();
+  });
+}
+
+document.querySelector('#reset-view').addEventListener('click', () => {
+  clean = false;
+  cleanBtn.setAttribute('aria-pressed', 'false');
+  office?.resetView();
 });
 
-lockBtn.addEventListener('click', () => {
-  locked = !locked;
-  sessionStorage.setItem('office-lock', locked ? '1' : '0');
-  office?.setLocked(locked);
-  lockBtn.textContent = locked ? 'Unlock camera' : 'Lock camera';
-  lockBtn.setAttribute('aria-pressed', locked ? 'true' : 'false');
+cleanBtn.addEventListener('click', () => {
+  clean = !clean;
+  cleanBtn.setAttribute('aria-pressed', clean ? 'true' : 'false');
+  office?.setClean(clean);
 });
 
-feedToggle.addEventListener('click', () => {
-  feedEl.classList.toggle('open');
-  const feedOpen = feedEl.classList.contains('open');
-  card.classList.toggle('with-feed', feedOpen);
-  feedToggle.textContent = feedOpen ? 'Hide feed' : 'Feed';
+listBtn.addEventListener('click', () => {
+  if (window.matchMedia('(max-width: 800px)').matches) {
+    const open = app.classList.toggle('list-open');
+    listBtn.setAttribute('aria-pressed', open ? 'true' : 'false');
+    placeCard();
+  } else {
+    document.querySelector('#panel').scrollTo({ top: 0, behavior: 'smooth' });
+  }
 });
 
 document.querySelector('#logout').addEventListener('click', async () => {
@@ -319,12 +563,14 @@ document.querySelector('#logout').addEventListener('click', async () => {
 window.addEventListener('resize', () => placeCard());
 
 setInterval(poll, 3000);
+setInterval(() => {
+  if (timeChoice === 'now') applyTime();
+}, 60_000);
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 
-// Open straight into the office when the password cookie is still good.
 fetch('/api/state')
   .then((res) => {
     if (res.ok) return enterOffice();
